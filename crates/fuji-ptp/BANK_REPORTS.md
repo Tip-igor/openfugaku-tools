@@ -81,7 +81,11 @@ array (checked twice, independently), yet it still answers
 `GetDevicePropValue` with a plausible value. No value is claimed for it
 here pending further investigation. Grain Effect read back a sixth wire
 value (6) on one bank outside the documented five-choice enum; its meaning
-is unknown and it is not added to the write-order's allowed set.
+is unknown and it is not added to the write-order's allowed set. This body
+is also deliberately excluded from `Snapshot::recipe`'s existing 6/7-reads-
+as-OFF alias (added for X-T50/X-M5/GFX100S recovery): that alias is now
+scoped to the bodies it was actually measured on, so this body's own
+unresolved reading stays opaque instead of being silently reported as OFF.
 
 The write order includes only the ten settings this crate's own test wrote
 and read back: Film Simulation, Dynamic Range, Dynamic Range Priority, White
