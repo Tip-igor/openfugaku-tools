@@ -1,6 +1,8 @@
+use std::collections::BTreeMap;
+
 use fujimod_fuji_ptp::{
     recipe::{Setting, Value},
-    settings::{Capabilities, Identity},
+    settings::{Capabilities, Identity, Snapshot, Target},
 };
 fn caps(model: &str, firmware: &str) -> Capabilities {
     Capabilities::documented(Identity {
@@ -175,5 +177,42 @@ fn x100v_retains_whole_step_tones_and_live_write_tested_settings_only() {
             serial: String::new()
         })
         .is_err()
+    );
+}
+#[test]
+fn grain_off_alias_is_scoped_to_its_qualified_bodies() {
+    let grain_six = BTreeMap::from([(Setting::Grain, vec![6, 0])]);
+    let xm5 = caps("X-M5", "1.30");
+    let xm5_snapshot = Snapshot {
+        identity: Identity {
+            model: "X-M5".into(),
+            firmware: "1.30".into(),
+            serial: "synthetic".into(),
+        },
+        target: Target::Slot(1),
+        values: grain_six.clone(),
+    };
+    assert_eq!(
+        xm5_snapshot.recipe(&xm5).settings.get(&Setting::Grain),
+        Some(&Value::Choice("OFF".into()))
+    );
+    // Regression: giving X100V a non-empty Grain map must not also make it
+    // inherit the X-T50/X-M5/GFX100S-only 6/7-reads-as-OFF alias above --
+    // this body's own raw 6 is BANK_REPORTS.md's unresolved anomaly, not a
+    // confirmed OFF reading, and must stay opaque (unresolved by `recipe`,
+    // so `archive` keeps it as a preserved, not a semantic, value).
+    let x100v = caps("X100V", "3.01");
+    let x100v_snapshot = Snapshot {
+        identity: Identity {
+            model: "X100V".into(),
+            firmware: "3.01".into(),
+            serial: "synthetic".into(),
+        },
+        target: Target::Slot(1),
+        values: grain_six,
+    };
+    assert_eq!(
+        x100v_snapshot.recipe(&x100v).settings.get(&Setting::Grain),
+        None
     );
 }
