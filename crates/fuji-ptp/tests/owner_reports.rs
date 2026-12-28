@@ -100,3 +100,80 @@ fn xm5_retains_exact_confirmed_values_and_excludes_refused_auto_priority() {
         assert_eq!(raw.len(), 2);
     }
 }
+#[test]
+fn x100v_retains_whole_step_tones_and_live_write_tested_settings_only() {
+    let c = caps("X100V", "3.01");
+    assert_eq!(c.slots, 7);
+    assert_eq!(c.selector, Some(0xd18c));
+    assert!(c.qualification.is_empty());
+    assert!(c.properties.values().all(|p| p.live_code.is_none()));
+    assert!(c.write_order.iter().all(|s| c.properties.contains_key(s)));
+    // This crate's own write+readback test covered exactly these ten settings.
+    for setting in [
+        Setting::FilmSimulation,
+        Setting::DynamicRange,
+        Setting::DynamicRangePriority,
+        Setting::WhiteBalance,
+        Setting::Highlight,
+        Setting::Shadow,
+        Setting::Color,
+        Setting::Sharpness,
+        Setting::NoiseReduction,
+        Setting::Clarity,
+    ] {
+        assert!(c.write_order.contains(&setting));
+    }
+    // Read-confirmed on real hardware, but never write-tested here.
+    for setting in [
+        Setting::Kelvin,
+        Setting::WhiteBalanceRed,
+        Setting::WhiteBalanceBlue,
+        Setting::Grain,
+        Setting::ColorChrome,
+        Setting::ColorChromeBlue,
+        Setting::MonochromeWarmCool,
+        Setting::MonochromeMagentaGreen,
+    ] {
+        assert!(!c.write_order.contains(&setting));
+    }
+    // Live-verified 2026-12-28: raw half-step values (odd HalfSteps units,
+    // e.g. 1 => +0.5) were rejected with PTP 0x201C; only whole steps
+    // (even HalfSteps units) were ever accepted on this body.
+    assert!(
+        !c.properties[&Setting::Highlight]
+            .values
+            .contains_key(&Value::HalfSteps(1))
+    );
+    assert!(
+        !c.properties[&Setting::Highlight]
+            .values
+            .contains_key(&Value::HalfSteps(3))
+    );
+    assert_eq!(raw(&c, Setting::Highlight, Value::HalfSteps(2)), [10, 0]);
+    assert_eq!(
+        raw(&c, Setting::Highlight, Value::HalfSteps(-2)),
+        [246, 255]
+    );
+    assert_eq!(raw(&c, Setting::Shadow, Value::HalfSteps(4)), [20, 0]);
+    // Only the 3 film simulations this body was read/written at are kept; the
+    // 3 XP5-only codes (this body's own firmware has no tokens for them at
+    // all -- a separate static-analysis finding) are correctly absent.
+    assert_eq!(c.properties[&Setting::FilmSimulation].values.len(), 3);
+    assert!(
+        !c.properties[&Setting::FilmSimulation]
+            .values
+            .contains_key(&Value::Choice("REALA ACE".into()))
+    );
+    // Smooth Skin answered GetDevicePropValue on real hardware despite being
+    // absent from this body's own GetDeviceInfo property list -- unresolved,
+    // so no value is claimed for it.
+    assert!(c.properties[&Setting::SmoothSkin].values.is_empty());
+    assert!(
+        Capabilities::documented(Identity {
+            model: "X100V".into(),
+            firmware: "unknown".into(),
+            serial: String::new()
+        })
+        .is_err()
+    );
+}
