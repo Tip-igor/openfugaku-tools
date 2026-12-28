@@ -688,6 +688,7 @@ impl Capabilities {
                 | ("X-M5", "1.30")
                 | ("GFX100S", "2.13")
                 | ("X-T30 II", "2.04")
+                | ("X100V", "3.01")
                 | ("GFX100RF", _)
         ) {
             return Err("no documented settings profile for this model/firmware".into());
@@ -1020,7 +1021,7 @@ impl Capabilities {
         };
         match caps.identity.model.as_str() {
             "X-T50" => xt50::configure(&mut caps)?,
-            "X-M5" | "GFX100S" => owner_reports::configure(&mut caps)?,
+            "X-M5" | "GFX100S" | "X100V" => owner_reports::configure(&mut caps)?,
             _ => {}
         }
         Ok(caps)
